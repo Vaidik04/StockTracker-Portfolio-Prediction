@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KiteTerminal · Indian Equity Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #11151e;
+      --surface-2: #171c28;
+      --surface-hover: #1c2231;
+      --border: #222938;
+      --text: #e2e8f0;
+      --text-muted: #7c879c;
+      --accent: #2962ff;
+      --accent-soft: rgba(41, 98, 255, 0.14);
+      --green: #089981;
+      --green-soft: rgba(8, 153, 129, 0.14);
+      --red: #f23645;
+      --red-soft: rgba(242, 54, 69, 0.14);
+      --amber: #f59e0b;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    [data-theme="light"] {
+      --bg: #f1f3f6;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #2962ff;
+      --accent-soft: rgba(41, 98, 255, 0.08);
+      --green: #089981;
+      --green-soft: rgba(8, 153, 129, 0.1);
+      --red: #f23645;
+      --red-soft: rgba(242, 54, 69, 0.1);
+      --amber: #d97706;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .up { color: var(--green); }
+    .dn { color: var(--red); }
+
+    /* Top Terminal Bar */
+    .topbar {
+      height: 48px;
+      min-height: 48px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 16px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 20px; min-width: 0; }
+    .logo {
+      display: flex; align-items: center; gap: 8px;
+      font-weight: 700; font-size: 13.5px; letter-spacing: -0.01em; white-space: nowrap;
+    }
+    .logo-mark {
+      width: 22px; height: 22px; border-radius: 5px;
+      background: var(--accent); color: #fff;
+      display: grid; place-items: center; font-size: 11px; font-weight: 700;
+    }
+    .idx-strip {
+      display: flex; align-items: center; gap: 18px;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .idx-strip::-webkit-scrollbar { display: none; }
+    .idx-item { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; font-size: 12px; }
+    .idx-name { color: var(--text-muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .idx-px { font-weight: 600; }
+
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .status-dot {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; color: var(--text-muted);
+      padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px;
+      background: var(--surface-2);
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+    .dot.live { background: var(--green); }
+
+    /* Search */
+    .search-wrap { position: relative; width: 250px; }
+    .search-wrap input {
+      width: 100%; height: 30px; padding: 0 10px 0 28px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 4px; color: var(--text); font-size: 12px; outline: none;
+    }
+    .search-wrap input:focus { border-color: var(--accent); }
+    .search-icon {
+      position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+      color: var(--text-muted); pointer-events: none;
+    }
+    .search-dropdown {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 60;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+      max-height: 300px; overflow-y: auto; display: none;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+    }
+    .search-item {
+      padding: 8px 10px; cursor: pointer; display: flex; justify-content: space-between;
+      align-items: center; border-bottom: 1px solid var(--border); font-size: 12px;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: var(--surface-hover); }
+
+    /* Workspace Split */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* Left MarketWatch Sidebar */
+    .sidebar {
+      width: 272px;
+      min-width: 272px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .sidebar-head {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .sidebar-add {
+      display: flex; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--border);
+    }
+    .sidebar-add input { flex: 1; height: 28px; font-size: 12px; }
+    .mw-list { flex: 1; overflow-y: auto; }
+    .mw-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 12px; border-bottom: 1px solid var(--border);
+      cursor: pointer; transition: background 0.1s;
+    }
+    .mw-row:hover { background: var(--surface-hover); }
+    .mw-sym { font-weight: 600; font-size: 12.5px; }
+    .mw-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+    .mw-right { text-align: right; }
+    .mw-px { font-weight: 600; font-size: 12.5px; }
+    .mw-chg { font-size: 11px; margin-top: 1px; }
+
+    /* Main Content Area */
+    .content-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .nav-tabs {
+      height: 40px;
+      min-height: 40px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: stretch;
+      padding: 0 16px;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      background: transparent; border: none; border-bottom: 2px solid transparent;
+      color: var(--text-muted); padding: 0 12px; cursor: pointer;
+      font-family: var(--sans); font-size: 12.5px; font-weight: 500;
+      white-space: nowrap; transition: color 0.12s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Panels, Grids & Controls */
+    .grid { display: grid; gap: 12px; }
+    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .panel-title {
+      font-size: 12px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--text-muted);
+    }
+    .kpi-label { font-size: 11px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 20px; font-weight: 600; margin: 4px 0 2px; }
+    .kpi-sub { font-size: 11.5px; color: var(--text-muted); }
+
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, select {
+      height: 30px; padding: 0 10px;
+      background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 4px;
+      font-family: var(--sans); font-size: 12.5px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+
+    .btn {
+      height: 30px; padding: 0 12px; border-radius: 4px; border: 1px solid transparent;
+      cursor: pointer; font-family: var(--sans); font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn-ghost:hover { background: var(--surface-hover); }
+    .btn-danger { background: var(--red-soft); color: var(--red); border-color: rgba(242,54,69,0.25); }
+    .btn-xs { height: 24px; padding: 0 8px; font-size: 11px; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left; padding: 8px 10px; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: var(--surface-hover); }
+    th.r, td.r { text-align: right; }
+
+    .tag {
+      display: inline-block; padding: 2px 6px; border-radius: 3px;
+      font-size: 11px; font-weight: 600; background: var(--surface-2);
+      border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .tag.up { background: var(--green-soft); color: var(--green); border-color: transparent; }
+    .tag.dn { background: var(--red-soft); color: var(--red); border-color: transparent; }
+
+    .chart-box { width: 100%; height: 370px; position: relative; }
+    .chart-sm { width: 100%; height: 140px; position: relative; margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+
+    .heatmap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+    .heat-cell {
+      padding: 10px 12px; border-radius: 4px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .heat-name { font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
+    .heat-val { font-size: 14px; font-weight: 600; }
+
+    .toast {
+      position: fixed; bottom: 16px; right: 16px; z-index: 100;
+      background: var(--surface); border: 1px solid var(--accent);
+      color: var(--text); padding: 9px 14px; border-radius: 6px;
+      font-size: 12.5px; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo">
+        <div class="logo-mark">KT</div>
+        <span>KiteTerminal</span>
+      </div>
+      <div id="indices-strip" class="idx-strip"></div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="global-search" type="text" placeholder="Search symbol (RELIANCE, TCS)..." autocomplete="off" />
+        <div id="search-dropdown" class="search-dropdown"></div>
+      </div>
+      <span id="source-pill" class="status-dot"><span id="source-dot" class="dot"></span><span id="source-text">SYNC</span></span>
+      <span id="market-pill" class="status-dot">NSE</span>
+      <button class="btn btn-ghost" onclick="refreshDashboard()" title="Refresh">Refresh</button>
+      <button class="btn btn-ghost" onclick="toggleTheme()" title="Toggle Theme">Theme</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left MarketWatch Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <span>MarketWatch</span>
+        <span id="mw-count" class="num">0</span>
+      </div>
+      <div class="sidebar-add">
+        <input id="mw-add-input" placeholder="Add NSE/BSE symbol..." onkeydown="if(event.key==='Enter') addWatchlistFromSidebar()" />
+        <button class="btn btn-primary btn-xs" onclick="addWatchlistFromSidebar()">Add</button>
+      </div>
+      <div id="mw-list" class="mw-list"></div>
+    </aside>
+
+    <!-- Main Tabbed Workspace -->
+    <div class="content-col">
+      <nav class="nav-tabs" id="nav-tabs">
+        <button class="tab-btn active" data-tab="dashboard">Overview</button>
+        <button class="tab-btn" data-tab="analysis">Charts</button>
+        <button class="tab-btn" data-tab="portfolio">Portfolio</button>
+        <button class="tab-btn" data-tab="screener">Screener</button>
+        <button class="tab-btn" data-tab="backtest">Backtest</button>
+        <button class="tab-btn" data-tab="risk">Risk</button>
+        <button class="tab-btn" data-tab="ml">Forecast</button>
+        <button class="tab-btn" data-tab="alerts">Alerts &amp; News</button>
+        <button class="tab-btn" data-tab="settings">Settings &amp; Export</button>
+      </nav>
+
+      <main>
+        <!-- OVERVIEW -->
+        <section id="tab-dashboard" class="tab-panel active">
+          <div id="dash-portfolio-cards" class="grid grid-4" style="margin-bottom:12px;"></div>
+          <div class="grid grid-2" style="margin-bottom:12px;">
+            <div class="panel">
+              <div class="panel-head">
+                <span class="panel-title">Portfolio vs Nifty 50 (Normalized = 100)</span>
+              </div>
+              <div id="dash-curve-chart" class="chart-box" style="height:290px;"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <span class="panel-title">NSE Sector Breadth</span>
+              </div>
+              <div id="sector-heatmap" class="heatmap-grid"></div>
+            </div>
+          </div>
+          <div class="panel" style="overflow-x:auto;">
+            <div class="panel-head">
+              <span class="panel-title">Watchlist Snapshot</span>
+              <button class="btn btn-ghost btn-xs" onclick="loadWatchlist()">Load Fundamentals</button>
+            </div>
+            <table>
+              <thead><tr>
+                <th>Symbol</th><th>Company</th><th class="r">LTP</th><th class="r">Change</th>
+                <th class="r">Volume</th><th class="r">52W High</th><th class="r">52W Low</th><th class="r">P/E</th><th></th>
+              </tr></thead>
+              <tbody id="wl-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- CHARTS & TECHNICALS -->
+        <section id="tab-analysis" class="tab-panel">
+          <div class="panel" style="margin-bottom:12px;">
+            <div class="row">
+              <input id="an-sym" value="RELIANCE.NS" placeholder="Symbol" style="width:140px;" />
+              <select id="an-period">
+                <option value="1mo">1M</option><option value="3mo">3M</option>
+                <option value="6mo" selected>6M</option><option value="1y">1Y</option>
+                <option value="2y">2Y</option><option value="5y">5Y</option>
+              </select>
+              <label class="row" style="gap:4px;"><input type="checkbox" id="chk-sma" checked /> SMA 20/50</label>
+              <label class="row" style="gap:4px;"><input type="checkbox" id="chk-bb" checked /> Bollinger</label>
+              <label class="row" style="gap:4px;"><input type="checkbox" id="chk-st" /> Supertrend</label>
+              <button class="btn btn-primary" onclick="loadAnalysis()">Load Chart</button>
+              <span id="an-sr" class="tag num" style="margin-left:auto;"></span>
+            </div>
+          </div>
+          <div class="panel">
+            <div id="an-price-chart" class="chart-box"></div>
+            <div id="an-rsi-chart" class="chart-sm"></div>
+            <div id="an-macd-chart" class="chart-sm"></div>
+          </div>
+        </section>
+
+        <!-- PORTFOLIO & LEDGER -->
+        <section id="tab-portfolio" class="tab-panel">
+          <div class="panel" style="margin-bottom:12px;">
+            <div class="panel-head"><span class="panel-title">Record Order / Corporate Action</span></div>
+            <div class="row">
+              <input id="tx-sym" placeholder="Symbol (e.g. RELIANCE)" style="width:150px;" />
+              <select id="tx-type">
+                <option value="BUY">BUY</option><option value="SELL">SELL</option>
+                <option value="DIVIDEND">DIVIDEND</option><option value="BONUS">BONUS</option>
+              </select>
+              <input id="tx-qty" type="number" step="any" placeholder="Qty" style="width:90px;" />
+              <input id="tx-price" type="number" step="any" placeholder="Price" style="width:100px;" />
+              <input id="tx-fees" type="number" step="any" placeholder="Fees" value="0" style="width:80px;" />
+              <input id="tx-date" type="date" />
+              <input id="tx-notes" placeholder="Notes" style="width:140px;" />
+              <button class="btn btn-primary" onclick="addTransaction()">Record</button>
+              <label class="btn btn-ghost" style="cursor:pointer;">
+                Import CSV <input id="csv-file" type="file" accept=".csv" style="display:none;" onchange="uploadCsv(event)" />
+              </label>
+            </div>
+          </div>
+          <div id="portfolio-tax-bar" class="grid grid-4" style="margin-bottom:12px;"></div>
+          <div class="panel" style="margin-bottom:12px; overflow-x:auto;">
+            <div class="panel-head"><span class="panel-title">Holdings (FIFO Basis)</span></div>
+            <table>
+              <thead><tr>
+                <th>Symbol</th><th>Company</th><th class="r">Qty</th><th class="r">Avg Buy</th><th class="r">LTP</th>
+                <th class="r">Invested</th><th class="r">Cur. Value</th><th class="r">Unrealized P&amp;L</th><th class="r">Day P&amp;L</th><th class="r">Actions</th>
+              </tr></thead>
+              <tbody id="holdings-body"></tbody>
+            </table>
+          </div>
+          <div class="panel" style="overflow-x:auto;">
+            <div class="panel-head"><span class="panel-title">Transaction Ledger</span></div>
+            <table>
+              <thead><tr><th>Date</th><th>Symbol</th><th>Type</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Fees</th><th>Notes</th><th></th></tr></thead>
+              <tbody id="tx-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SCREENER -->
+        <section id="tab-screener" class="tab-panel">
+          <div class="panel" style="margin-bottom:12px;">
+            <div class="row">
+              <select id="sc-sector"><option value="All">All Sectors</option><option>IT Services</option><option>Banking</option><option>FMCG</option><option>Auto</option><option>Pharma</option><option>Oil &amp; Gas</option><option>Metals</option><option>NBFC</option><option>Consumer</option></select>
+              <select id="sc-dir"><option value="All">All Movers</option><option>Gainers</option><option>Losers</option></select>
+              <input id="sc-min-rsi" type="number" placeholder="Min RSI" value="0" style="width:90px;" />
+              <input id="sc-max-rsi" type="number" placeholder="Max RSI" value="100" style="width:90px;" />
+              <button class="btn btn-primary" onclick="loadScreener()">Run Screen</button>
+            </div>
+          </div>
+          <div class="panel" style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Symbol</th><th>Company</th><th>Sector</th><th class="r">LTP</th><th class="r">Change</th><th class="r">Volume</th><th class="r">RSI(14)</th><th>Signal</th><th class="r">Period Range</th></tr></thead>
+              <tbody id="sc-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- BACKTEST -->
+        <section id="tab-backtest" class="tab-panel">
+          <div class="panel" style="margin-bottom:12px;">
+            <div class="row">
+              <input id="bt-sym" value="RELIANCE.NS" style="width:130px;" />
+              <select id="bt-period"><option value="1y">1Y</option><option value="2y" selected>2Y</option><option value="5y">5Y</option></select>
+              <select id="bt-strat">
+                <option>MA Crossover</option><option>RSI Reversal</option>
+                <option>MACD Signal</option><option>Bollinger Breakout</option><option>Supertrend</option>
+              </select>
+              <input id="bt-cap" type="number" value="100000" style="width:105px;" title="Capital" />
+              <input id="bt-fast" type="number" value="10" style="width:65px;" title="Fast MA" />
+              <input id="bt-slow" type="number" value="30" style="width:65px;" title="Slow MA" />
+              <input id="bt-sl" type="number" value="5" style="width:65px;" title="Stop Loss %" />
+              <input id="bt-tp" type="number" value="15" style="width:65px;" title="Take Profit %" />
+              <button class="btn btn-primary" onclick="runBacktest()">Run Backtest</button>
+            </div>
+          </div>
+          <div id="bt-metrics" class="grid grid-4" style="margin-bottom:12px;"></div>
+          <div class="panel" style="margin-bottom:12px;">
+            <div class="panel-head"><span class="panel-title">Strategy Equity Curve vs Buy &amp; Hold</span></div>
+            <div id="bt-chart" class="chart-box"></div>
+          </div>
+          <div class="panel" style="overflow-x:auto;">
+            <div class="panel-head"><span class="panel-title">Executed Trades</span></div>
+            <table><thead><tr><th>Date</th><th>Side</th><th class="r">Fill Price</th><th class="r">P&amp;L</th><th>Reason</th></tr></thead><tbody id="bt-trades"></tbody></table>
+          </div>
+        </section>
+
+        <!-- RISK -->
+        <section id="tab-risk" class="tab-panel">
+          <div class="row" style="margin-bottom:12px;">
+            <button class="btn btn-primary" onclick="loadRisk()">Compute Portfolio Risk</button>
+          </div>
+          <div id="risk-metrics" class="grid grid-4" style="margin-bottom:12px;"></div>
+          <div class="grid grid-2">
+            <div class="panel" style="overflow-x:auto;">
+              <div class="panel-head"><span class="panel-title">Return Correlation Matrix</span></div>
+              <div id="risk-corr"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">Sector Exposure</span></div>
+              <div id="risk-sectors"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ML FORECAST -->
+        <section id="tab-ml" class="tab-panel">
+          <div class="panel" style="margin-bottom:12px;">
+            <div class="row">
+              <input id="ml-sym" value="RELIANCE.NS" style="width:140px;" />
+              <select id="ml-horizon">
+                <option value="5">5D</option><option value="7" selected>7D</option>
+                <option value="14">14D</option><option value="30">30D</option>
+              </select>
+              <button class="btn btn-ghost" onclick="trainML()">Train Quantile GBR</button>
+              <button class="btn btn-primary" onclick="predictML()">Run Forecast</button>
+              <span id="ml-status" class="tag" style="margin-left:auto;">Model Ready</span>
+            </div>
+          </div>
+          <div id="ml-metrics" class="grid grid-4" style="margin-bottom:12px;"></div>
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Forecast Cone (10th / 50th / 90th Percentile)</span></div>
+            <div id="ml-chart" class="chart-box"></div>
+          </div>
+        </section>
+
+        <!-- ALERTS & NEWS -->
+        <section id="tab-alerts" class="tab-panel">
+          <div class="grid grid-2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">Price &amp; Volatility Alerts</span></div>
+              <div class="row" style="margin-bottom:12px;">
+                <input id="al-sym" placeholder="Symbol" style="width:120px;" />
+                <select id="al-cond"><option>Above</option><option>Below</option><option>Change >= %</option></select>
+                <input id="al-target" type="number" step="any" placeholder="Target" style="width:95px;" />
+                <button class="btn btn-primary" onclick="addAlert()">Create</button>
+              </div>
+              <table>
+                <thead><tr><th>Symbol</th><th>Rule</th><th class="r">Target</th><th class="r">LTP</th><th>Status</th><th></th></tr></thead>
+                <tbody id="al-body"></tbody>
+              </table>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <span class="panel-title">Market Feed</span>
+                <button class="btn btn-ghost btn-xs" onclick="loadNews()">Refresh</button>
+              </div>
+              <div id="news-list" style="max-height:460px; overflow-y:auto;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SETTINGS & EXPORT -->
+        <section id="tab-settings" class="tab-panel">
+          <div class="grid grid-2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">Preferences &amp; Alert Webhooks</span></div>
+              <div class="grid" style="gap:10px;">
+                <label class="row" style="justify-content:space-between;"><span>Auto-Refresh Interval (sec)</span><input id="set-interval" type="number" value="30" style="width:100px;" /></label>
+                <label>Telegram Bot Token<br/><input id="set-tg-token" placeholder="Optional" style="width:100%;margin-top:4px;" /></label>
+                <label>Telegram Chat ID<br/><input id="set-tg-chat" placeholder="Optional" style="width:100%;margin-top:4px;" /></label>
+                <label>Discord / Slack Webhook<br/><input id="set-webhook" placeholder="Optional" style="width:100%;margin-top:4px;" /></label>
+                <div><button class="btn btn-primary" onclick="saveSettings()">Save Preferences</button></div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">Export Reports</span></div>
+              <div class="grid" style="gap:12px;">
+                <div class="row" style="justify-content:space-between;"><span>Holdings Summary</span><div class="row"><a class="btn btn-ghost btn-xs" href="/api/export/portfolio/csv">CSV</a><a class="btn btn-ghost btn-xs" href="/api/export/portfolio/xlsx">Excel</a><a class="btn btn-ghost btn-xs" href="/api/export/portfolio/json">JSON</a></div></div>
+                <div class="row" style="justify-content:space-between;"><span>Transaction Ledger</span><div class="row"><a class="btn btn-ghost btn-xs" href="/api/export/transactions/csv">CSV</a><a class="btn btn-ghost btn-xs" href="/api/export/transactions/xlsx">Excel</a></div></div>
+                <div class="row" style="justify-content:space-between;"><span>Watchlist Quotes</span><div class="row"><a class="btn btn-ghost btn-xs" href="/api/export/watchlist/csv">CSV</a><a class="btn btn-ghost btn-xs" href="/api/export/watchlist/xlsx">Excel</a></div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
